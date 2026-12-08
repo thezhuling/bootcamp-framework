@@ -8,7 +8,9 @@ cd "$(dirname "$0")"
 
 # bootcamp-framework-kafka: the Spring Kafka path (microservice / producer), the Kafka twin of
 # bootcamp-framework-topic on RocketMQ. Format: name:partitions
-TOPICS=(bootcamp-framework-kafka:3)
+# bootcamp-framework-kafka.DLT: where the microservice's error handler puts records it gave up on. It keeps
+# the original partition number, so it needs at least as many partitions as the source topic.
+TOPICS=(bootcamp-framework-kafka:3 bootcamp-framework-kafka.DLT:3)
 
 if [ -n "$(docker compose -f docker-compose.cluster.yml ps -q kafka-1 2>/dev/null)" ]; then
   COMPOSE=(docker compose -f docker-compose.cluster.yml)

@@ -27,7 +27,7 @@ mvn verify
 
 All modules compile with `maven.compiler.release=25`. No preview features are used, so no `--enable-preview` flag is needed anywhere — do not reintroduce it without an actual preview API to justify it.
 
-Each service module has a `*ApplicationContextTest` that refreshes the full Spring context with Nacos and RocketMQ switched off or mocked. These are the regression guard for framework upgrades — a moved autoconfiguration class or an ambiguous bean surfaces here rather than at deploy time. Keep them passing.
+Each service module has a `*ApplicationContextTest` that refreshes the full Spring context with Nacos and RocketMQ switched off or mocked, and Kafka listeners not started (`spring.kafka.listener.auto-startup=false`, bootstrap pointed at a dead port). These are the regression guard for framework upgrades — a moved autoconfiguration class or an ambiguous bean surfaces here rather than at deploy time. Keep them passing.
 
 ## Running Services Locally
 
@@ -54,8 +54,8 @@ Spring Cloud and Boot versions are coupled: Spring Cloud's compatibility verifie
 | Module | Role | Port |
 |--------|------|------|
 | `bootcamp-framework-gateway` | API Gateway (WebFlux/non-blocking) — JWT validation, circuit breaker | 8080 |
-| `bootcamp-framework-microservice` | Core service — REST APIs, RocketMQ consumer | 20000 (from its Nacos config) |
-| `bootcamp-framework-producer` | Message producer service, Feign client to microservice | 8081 (from its Nacos config; Boot's 8080 default would collide with the gateway) |
+| `bootcamp-framework-microservice` | Core service — REST APIs, RocketMQ and Kafka consumers | 20000 (from its Nacos config) |
+| `bootcamp-framework-producer` | Message producer service (RocketMQ and Kafka), Feign client to microservice | 8081 (from its Nacos config; Boot's 8080 default would collide with the gateway) |
 | `bootcamp-framework-ai` | Spring AI service — Chat, Embedding | 8082 |
 | `bootcamp-framework-auth` | OAuth2 Authorization Server — issues JWT tokens for all services | 9000 |
 | `bootcamp-framework-toolkit` | Shared utility library | — |
@@ -65,7 +65,7 @@ Spring Cloud and Boot versions are coupled: Spring Cloud's compatibility verifie
 
 - **Service Discovery & Config:** Alibaba Nacos (`:8848`) — services register here; dynamic config (feature toggles) is pushed from Nacos rather than stored in local `application.yml`. All five services share the `bootcamp-dev` namespace and the `BOOTCAMP` group: Nacos discovery is namespace-scoped, so the gateway's `lb://` routes and the microservice→producer Feign call only resolve when every service registers in the same namespace. Config stays per service through the `<app-name>.yml` dataId; `doc/docker/nacos/seed/` holds what each service expects to find there.
 - **Security:** Spring Authorization Server (`bootcamp-framework-auth`) issues JWTs. All downstream services are OAuth2 Resource Servers that validate tokens against the auth server's JWKS endpoint (`http://localhost:9000/oauth2/jwks`). The Gateway forwards tokens downstream via `TokenRelay` filter.
-- **Messaging:** Apache RocketMQ (`:9876`) — producer publishes, microservice consumes.
+- **Messaging:** Apache RocketMQ (`:9876`) and Kafka (`:9092`) side by side — the producer publishes the same JSON `MessageEvent` to either (`POST /message/rocketmq-send`, `POST /message/kafka-send`), and the microservice's `BootcampFrameworkConsumer` / `KafkaMessageConsumer` both hand it to `MessageEventHandler`. Listeners must rethrow: a swallowed exception counts as consumed on both brokers. Retries and dead letters differ per broker — see "When a record cannot be handled" in `doc/docker/kafka/kafka.md`. RocketMQ's `maxReconsumeTimes` is set to 3 (the -1 default means 16 redeliveries over hours, or unlimited in orderly mode). Kafka uses `KafkaErrorHandlingConfiguration` (3 × 5 s in place, then `<topic>.DLT`; unparseable values go there at once); `bootcamp.kafka.listener=retry-topic` switches to non-blocking `@RetryableTopic`. The `lab` profile adds failure injection and a load generator (`lab` packages) for comparing the two; it is off unless `spring.profiles.active=lab`.
 - **AI:** Spring AI 2.0.1 with OpenAI backend (`OPENAI_API_KEY` env var required). Chat, streaming and embedding endpoints in `AiServiceImpl`.
 - **Inter-service calls:** Spring Cloud OpenFeign with Nacos load balancing.
 - **Circuit breaking:** Alibaba Sentinel + Resilience4j. The Gateway uses reactor-resilience4j for circuit breaking and excludes Sentinel's circuit breaker autoconfiguration in `application.yml` — with both present, Sentinel's factory wins and the gateway's `.circuitBreaker()` filter cannot be created. Sentinel still does flow control there. The gateway's breakers time out after `bootcamp.gateway.circuit-breaker.timeout` (default 5s, set in `GatewayCircuitBreakerConfig`); without it Resilience4j's 1s default silently sends slower healthy calls to `/fallback`. Sentinel dashboard at `:8858`.
@@ -86,10 +86,10 @@ Spring Cloud and Boot versions are coupled: Spring Cloud's compatibility verifie
 
 ```
 Client → Gateway (WebFlux, JWT validation) → downstream services
-           ├── /api/v1/**   → Microservice (RocketMQ consumer, Feign→Producer)
+           ├── /api/v1/**   → Microservice (RocketMQ + Kafka consumers, Feign→Producer)
            ├── /api/v1/ai/** → AI service (OpenAI chat, embedding)
            ├── /oauth2/**   → Auth server (JWT issuance)
-           └── /message/**  → Producer (RocketMQ publisher)
+           └── /message/**  → Producer (RocketMQ + Kafka publisher)
 ```
 
 ### Auth Flow
@@ -106,6 +106,6 @@ Every service permits only `/actuator/health/**`, `/actuator/info` and `/actuato
 
 - Microservice `Dockerfile` uses `azul/zulu-openjdk-alpine:25-jre`, exposes port 8080, JVM heap fixed at 256MB. The base image must stay on the same major as `maven.compiler.release`, and the image copies the repackaged jar, so `mvn package` has to have run the `repackage` goal (bound in the root pom).
 - Local Nacos: `doc/docker/nacos/docker-compose.yml` runs Nacos 3.1.1 (pinned to the nacos-client that `spring-cloud-alibaba-dependencies` resolves — bump both together) with its own MySQL 8.4; `init-nacos.sh` bootstraps the admin user, namespace and `seed/*.yml` configs (git-ignored `seed-local/` overrides carry real values; existing configs are only overwritten with `FORCE=1`). Console at `http://localhost:8880` (8080 on the host belongs to the gateway). `.env` and `seed-local/` are git-ignored — never commit a token or the microservice app-key/secret. `doc/docker/mysql/` is a standalone MySQL recipe unrelated to Nacos.
-- Local RocketMQ: `doc/docker/rocketmq/docker-compose.yml` runs RocketMQ 5.3.1 (pinned to the rocketmq-client that `rocketmq-spring-boot-starter` resolves) as nameserver + single broker + dashboard at `http://localhost:8890`; `init-rocketmq.sh` creates `bootcamp-framework-topic` and `bootcamp-producer`. The broker advertises `127.0.0.1:10911`, so only host-side clients can use it, and the dashboard shares the broker's network namespace for that reason. `BootcampFrameworkConsumer` consumes `bootcamp-framework-topic` as JSON `MessageEvent` (has an `Instant`, so the Jackson 2 `ObjectMapper` bean in `JacksonConfiguration` must keep its `findAndRegisterModules()` — without the jsr310 module every event is logged as a parse failure).
-- Local Kafka (optional, no service uses it yet): `doc/docker/kafka/docker-compose.yml` runs Kafka 4.3.1 in KRaft mode as one broker+controller node plus kafka-ui at `http://localhost:8895`; `docker-compose.cluster.yml` is a three-node variant for replication experiments (same host ports, run one at a time); `init-kafka.sh` creates `bootcamp-framework-kafka`, reserved for the Spring Kafka path (Boot manages spring-kafka 4.1.1 → kafka-clients 4.2.1). Host-side clients bootstrap on `127.0.0.1:9092`; containers use `kafka:19092` — two advertised listeners, see `doc/docker/kafka/kafka.md`.
+- Local RocketMQ: `doc/docker/rocketmq/docker-compose.yml` runs RocketMQ 5.3.1 (pinned to the rocketmq-client that `rocketmq-spring-boot-starter` resolves) as nameserver + single broker + dashboard at `http://localhost:8890`; `init-rocketmq.sh` creates `bootcamp-framework-topic` and `bootcamp-producer`. The broker advertises `127.0.0.1:10911`, so only host-side clients can use it, and the dashboard shares the broker's network namespace for that reason. `BootcampFrameworkConsumer` consumes `bootcamp-framework-topic` as JSON `MessageEvent` (has an `Instant`, so the Jackson 2 `ObjectMapper` bean in `JacksonConfiguration` must keep its `findAndRegisterModules()` — without the jsr310 module every event fails to parse and, now that failures are rethrown, ends up in `%DLQ%bootcamp-framework-consumer` after three redeliveries).
+- Local Kafka: `doc/docker/kafka/docker-compose.yml` runs Kafka 4.3.1 in KRaft mode as one broker+controller node plus kafka-ui at `http://localhost:8895`; `docker-compose.cluster.yml` is a three-node variant for replication experiments (same host ports, run one at a time); `init-kafka.sh` creates `bootcamp-framework-kafka` and its dead-letter topic `bootcamp-framework-kafka.DLT` (Boot manages spring-kafka 4.1.1 → kafka-clients 4.2.1). Client settings live in Nacos (`spring.kafka.*` in the producer and microservice seeds) and need a service restart to change. Host-side clients bootstrap on `127.0.0.1:9092`; containers use `kafka:19092` — two advertised listeners, see `doc/docker/kafka/kafka.md`.
 - OpenAI API key: configured via Nacos / environment variables, not hardcoded.

@@ -115,3 +115,46 @@ Stop RocketMQ while running the cluster if the VM is short of memory.
 `/var/lib/kafka/data` in the `kafka-data` volume. The image runs as uid 1000 and the directory
 already exists in the image, so a fresh named volume is created with the right owner and no
 init container is needed, unlike the RocketMQ stack.
+
+## How the services use it
+
+The producer publishes `MessageEvent` JSON (`POST /message/kafka-send`, next to
+`POST /message/rocketmq-send`); the microservice's `KafkaMessageConsumer` handles one record per
+call through the same `MessageEventHandler` as the RocketMQ consumer. Connection and client
+settings come from Nacos (`spring.kafka.*` in `doc/docker/nacos/seed/`). Boot builds the Kafka
+producer and consumer once at startup, so changing them in Nacos needs a restart.
+
+### When a record cannot be handled
+
+| | Kafka, `bootcamp.kafka.listener=standard` (default) | Kafka, `=retry-topic` | RocketMQ (`BootcampFrameworkConsumer`) |
+|---|---|---|---|
+| Retry | in place, 3 x 5 s (`bootcamp.kafka.retry.*`) | via `<topic>-retry-*` topics, 10 s / 30 s / 60 s | via `%RETRY%<group>`, broker delays 10 s / 30 s / 1 min |
+| While retrying | the record's partition waits | the topic keeps moving | the queue keeps moving |
+| Same-key order | kept | later records overtake | later records overtake |
+| Unparseable value | dead letter at once | dead letter at once | retried like any other failure |
+| Gives up into | `<topic>.DLT` (same partition number) | `<topic>-dlt` | `%DLQ%<consumer group>` |
+| With no configuration | 10 immediate attempts, then logged and skipped: no dead letter | — | -1 = 16 retries over hours; orderly mode: retried forever |
+
+Rules that keep a failure from turning into data loss:
+
+- **Rethrow.** A listener that logs an exception and returns tells both brokers the message was
+  handled; it is committed past (Kafka) or acknowledged (RocketMQ) and never retried.
+- **Create the dead-letter topic up front** (`init-kafka.sh` does). If it is missing and the broker
+  does not auto-create topics, every dead letter waits `max.block.ms` (60 s) for metadata and
+  fails, and the partition never moves on.
+- **Size the retries to the outages you expect.** An outage longer than the blocking retries
+  (15 s here) sends records to the dead-letter topic; they then have to be replayed.
+- **Dead letters use their own producer** with a short `linger.ms`, so a long `linger.ms` on the
+  application producer is not paid once per dead letter while the consumer is not polling.
+
+### Replaying dead letters
+
+Fix the cause first; replaying into the same failure sends the records straight back. Read the
+dead-letter topic with a separate consumer group, resend each value to the source topic, and commit
+after each resend (or every few). Keep `max.poll.records` small enough that one poll's resends finish
+well inside `max.poll.interval.ms`; committing only after a large poll can exceed it, lose the
+commit, and resend the whole poll again. The `kafka_dlt-*` headers carry the original topic,
+partition, offset, exception and stack trace.
+
+RocketMQ: the dead-letter queue is per consumer group. Messages can be resent from the dashboard
+(`http://127.0.0.1:8890`), or consumed after granting read permission on the `%DLQ%` topic.
