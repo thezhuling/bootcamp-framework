@@ -2,3 +2,26 @@
 # collides with the gateway.
 server:
   port: 8081
+
+# Kafka (spring-kafka 4.1.1, kafka-clients 4.2.1). Boot builds the producer and consumer factories
+# once at startup, so a change here reaches a running service only after a restart.
+spring:
+  kafka:
+    bootstrap-servers: 127.0.0.1:9092
+    producer:
+      # all + idempotence are the client defaults since 3.0; written out so nobody "tunes" them away.
+      acks: all
+      compression-type: lz4
+      # Keep batches well under the broker's 1 MB message limit: an oversized batch is split and
+      # resent by the client, with every callback still reporting success.
+      batch-size: 64KB
+      properties:
+        enable.idempotence: true
+        linger.ms: 10
+        # Upper bound for a send, retries included; the send future always completes within it.
+        delivery.timeout.ms: 120000
+    consumer:
+      auto-offset-reset: earliest
+      # A poll's records must be handled within max.poll.interval.ms (5 min), retries and
+      # back-off included, or the member is removed from the group.
+      max-poll-records: 100

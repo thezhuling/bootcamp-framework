@@ -39,6 +39,8 @@ import org.springframework.context.annotation.Bean;
       "spring.cloud.service-registry.auto-registration.enabled=false",
       "spring.cloud.loadbalancer.nacos.enabled=false",
       "spring.autoconfigure.exclude=org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration",
+      "spring.kafka.listener.auto-startup=false",
+      "spring.kafka.bootstrap-servers=127.0.0.1:1",
       "microservice.ttl=60",
       "microservice.app-key=test-app",
       "microservice.secret=test-secret"

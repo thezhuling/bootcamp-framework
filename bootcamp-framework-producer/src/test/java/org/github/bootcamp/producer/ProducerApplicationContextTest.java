@@ -37,7 +37,9 @@ import org.springframework.context.annotation.Bean;
       "spring.cloud.nacos.config.enabled=false",
       "spring.cloud.service-registry.auto-registration.enabled=false",
       "spring.cloud.loadbalancer.nacos.enabled=false",
-      "spring.autoconfigure.exclude=org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration"
+      "spring.autoconfigure.exclude=org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration",
+      "spring.kafka.listener.auto-startup=false",
+      "spring.kafka.bootstrap-servers=127.0.0.1:1"
     })
 class ProducerApplicationContextTest {
 
