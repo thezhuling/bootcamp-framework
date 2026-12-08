@@ -135,7 +135,7 @@ producer and consumer once at startup, so changing them in Nacos needs a restart
 | Gives up into | `<topic>-dlt` (same partition number) | `<topic>-dlt` (same topic) | `%DLQ%<consumer group>` |
 | With no configuration | 10 attempts within a fraction of a second, one ERROR line, then skipped: no dead letter | — | -1 = 16 retries over hours; orderly mode: retried every second, forever, and the queue stops |
 | A 20 s downstream outage | a few records fail; everything else waits about 20 s; order kept | every record that arrives meanwhile goes through a retry topic; nothing waits; order lost | same as `retry-topic` |
-| Dead letter carries | the exception class, message and stack trace in `kafka_dlt-*` headers (5–6 KB) | same | original topic and message id, retry count; no exception (find it in the consumer log by message id) |
+| Dead letter carries | the exception class, message and stack trace in `kafka_dlt-*` headers (5–6 KB) | the same information under different names, `kafka_exception-*` / `kafka_original-*`, plus one `retry_topic-*` set per hop | original topic and message id, retry count; no exception (find it in the consumer log by message id) |
 
 Rules that keep a failure from turning into data loss:
 
@@ -163,7 +163,8 @@ dead-letter topic with a separate consumer group, resend each value to the sourc
 after each resend (or every few). Keep `max.poll.records` small enough that one poll's resends finish
 well inside `max.poll.interval.ms`; committing only after a large poll can exceed it, lose the
 commit, and resend the whole poll again. The `kafka_dlt-*` headers carry the original topic,
-partition, offset, exception and stack trace.
+partition, offset, exception and stack trace; dead letters from `retry-topic` mode carry the same
+under `kafka_original-*` / `kafka_exception-*`, so a replay tool has to read both.
 
 RocketMQ: the dead-letter queue is per consumer group, one queue, created read-write (perm 6) on
 5.3.1, so it can be consumed directly; messages can also be resent from the dashboard
