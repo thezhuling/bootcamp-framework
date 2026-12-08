@@ -10,9 +10,10 @@ import org.springframework.stereotype.Component;
  * Kafka consumer for {@code MessageEvent} payloads: one record per call, blocking retries.
  *
  * <p>Failures are rethrown to the container's error handler ({@code KafkaErrorHandlingConfiguration}):
- * the record is retried in place, and while it backs off nothing behind it on the same partition is
- * delivered. Order within a key is kept; the price is that one bad record stalls its partition for
- * the whole back-off. Exhausted records go to {@code <topic>.DLT}.
+ * the record is retried in place, and while it backs off the listener thread delivers nothing else,
+ * from any of the partitions it reads (with the default {@code concurrency} of 1, that is all of
+ * them). Order within a key is kept; the price is that one bad record stalls the thread for the
+ * whole back-off. Exhausted records go to {@code <topic>-dlt}.
  *
  * <p>{@code bootcamp.kafka.listener=retry-topic} swaps this for {@link KafkaRetryTopicConsumer},
  * which does not stall the partition but lets later records of the same key overtake a failed one.

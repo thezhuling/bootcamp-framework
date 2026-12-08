@@ -26,17 +26,22 @@ import org.springframework.util.backoff.FixedBackOff;
  * longer than a few milliseconds loses data. This configuration replaces that with:
  *
  * <ul>
- *   <li>{@link MessageParseException}: not retried, straight to {@code <topic>.DLT};
+ *   <li>{@link MessageParseException}: not retried, straight to {@code <topic>-dlt};
  *   <li>anything else: {@code bootcamp.kafka.retry.attempts} more tries, {@code
- *       bootcamp.kafka.retry.interval} apart (default 3 x 5 s), then {@code <topic>.DLT}.
+ *       bootcamp.kafka.retry.interval} apart (default 3 x 5 s), then {@code <topic>-dlt}
+ *       (spring-kafka 4.x default name; 2.x used {@code <topic>.DLT}). {@code @RetryableTopic} uses
+ *       the same name, so both listener modes share one dead-letter topic.
  * </ul>
  *
  * <p>An outage that outlasts the retries (15 s by default) sends records to the dead-letter topic,
  * which then have to be replayed. Raise the retries, or use {@code bootcamp.kafka.listener=retry-topic}
- * if the partition must not stall meanwhile.
+ * if the listener must not stall meanwhile: blocking retries stop the whole listener thread, every
+ * partition it reads.
  *
- * <p>Dead letters go to the same partition number as the original, so {@code <topic>.DLT} must
- * exist with at least as many partitions ({@code init-kafka.sh} creates it). They are sent with
+ * <p>Dead letters go to the same partition number as the original when the dead-letter topic has
+ * it (otherwise the producer picks one and a WARN is logged), so create {@code <topic>-dlt} up
+ * front with the same partition count ({@code init-kafka.sh} does). If it is missing and the broker
+ * does not auto-create topics, each dead letter blocks for {@code max.block.ms} and fails. They are sent with
  * their own producer: a long {@code linger.ms} on the application's producer would otherwise be paid
  * once per dead letter, with the consumer not polling meanwhile.
  *

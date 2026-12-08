@@ -129,11 +129,13 @@ producer and consumer once at startup, so changing them in Nacos needs a restart
 | | Kafka, `bootcamp.kafka.listener=standard` (default) | Kafka, `=retry-topic` | RocketMQ (`BootcampFrameworkConsumer`) |
 |---|---|---|---|
 | Retry | in place, 3 x 5 s (`bootcamp.kafka.retry.*`) | via `<topic>-retry-*` topics, 10 s / 30 s / 60 s | via `%RETRY%<group>`, broker delays 10 s / 30 s / 1 min |
-| While retrying | the record's partition waits | the topic keeps moving | the queue keeps moving |
+| While retrying | the listener thread waits, so every partition it reads stalls (all of them with the default `concurrency` of 1) | the topic keeps moving | the queue keeps moving |
 | Same-key order | kept | later records overtake | later records overtake |
 | Unparseable value | dead letter at once | dead letter at once | retried like any other failure |
-| Gives up into | `<topic>.DLT` (same partition number) | `<topic>-dlt` | `%DLQ%<consumer group>` |
-| With no configuration | 10 immediate attempts, then logged and skipped: no dead letter | — | -1 = 16 retries over hours; orderly mode: retried forever |
+| Gives up into | `<topic>-dlt` (same partition number) | `<topic>-dlt` (same topic) | `%DLQ%<consumer group>` |
+| With no configuration | 10 attempts within a fraction of a second, one ERROR line, then skipped: no dead letter | — | -1 = 16 retries over hours; orderly mode: retried every second, forever, and the queue stops |
+| A 20 s downstream outage | a few records fail; everything else waits about 20 s; order kept | every record that arrives meanwhile goes through a retry topic; nothing waits; order lost | same as `retry-topic` |
+| Dead letter carries | the exception class, message and stack trace in `kafka_dlt-*` headers (5–6 KB) | same | original topic and message id, retry count; no exception (find it in the consumer log by message id) |
 
 Rules that keep a failure from turning into data loss:
 
@@ -143,7 +145,14 @@ Rules that keep a failure from turning into data loss:
   does not auto-create topics, every dead letter waits `max.block.ms` (60 s) for metadata and
   fails, and the partition never moves on.
 - **Size the retries to the outages you expect.** An outage longer than the blocking retries
-  (15 s here) sends records to the dead-letter topic; they then have to be replayed.
+  (15 s here) can send records to the dead-letter topic; they then have to be replayed.
+- **Blocking or not is a choice between order and availability.** Blocking retries keep the order
+  of a key but stop the whole listener thread; retry topics and RocketMQ's retry queue keep going but
+  let later messages of the same key overtake the failed one. Raise `concurrency` towards the
+  partition count if one bad record must not stall the other partitions.
+- **spring-kafka 4.x names the dead-letter topic `<topic>-dlt`** (2.x used `<topic>.DLT`). If the old
+  name was created up front and the broker auto-creates topics, dead letters silently go to a new
+  `-dlt` topic and the old one stays empty.
 - **Dead letters use their own producer** with a short `linger.ms`, so a long `linger.ms` on the
   application producer is not paid once per dead letter while the consumer is not polling.
 
@@ -156,5 +165,6 @@ well inside `max.poll.interval.ms`; committing only after a large poll can excee
 commit, and resend the whole poll again. The `kafka_dlt-*` headers carry the original topic,
 partition, offset, exception and stack trace.
 
-RocketMQ: the dead-letter queue is per consumer group. Messages can be resent from the dashboard
-(`http://127.0.0.1:8890`), or consumed after granting read permission on the `%DLQ%` topic.
+RocketMQ: the dead-letter queue is per consumer group, one queue, created read-write (perm 6) on
+5.3.1, so it can be consumed directly; messages can also be resent from the dashboard
+(`http://127.0.0.1:8890`).

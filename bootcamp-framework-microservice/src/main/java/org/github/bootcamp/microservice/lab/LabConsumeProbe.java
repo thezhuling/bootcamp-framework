@@ -44,7 +44,7 @@ public class LabConsumeProbe implements ConsumeProbe {
 
   @Override
   public void before(String mq, String source, String raw) {
-    current.set(attempts.computeIfAbsent(raw, k -> new AtomicInteger()).incrementAndGet());
+    current.set(attempts.computeIfAbsent(mq + "|" + raw, k -> new AtomicInteger()).incrementAndGet());
   }
 
   @Override
