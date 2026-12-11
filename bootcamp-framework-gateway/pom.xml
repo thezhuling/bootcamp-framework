@@ -47,12 +47,6 @@
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
 
-        <!-- Sentinel (SCA auto-activates Gateway adapter when WebFlux + Gateway are on classpath) -->
-        <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
-        </dependency>
-
         <!-- LoadBalancer (required for lb:// URIs) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

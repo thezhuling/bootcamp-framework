@@ -26,6 +26,12 @@ spring:
     openfeign:
       circuitbreaker:
         enabled: true
+    # Resilience4j's default TimeLimiter cuts every call at 1s and sends it to the fallback, even
+    # a healthy but slower one (the gateway hit the same trap, see GatewayCircuitBreakerConfig).
+    # Feign's own connect/read timeouts already bound the calls, so don't add a second, tighter one.
+    circuitbreaker:
+      resilience4j:
+        disable-time-limiter: true
   security:
     oauth2:
       resourceserver:
@@ -47,10 +53,6 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
-
-feign:
-  sentinel:
-    enabled: true
 
 rocketmq:
   name-server: 127.0.0.1:9876

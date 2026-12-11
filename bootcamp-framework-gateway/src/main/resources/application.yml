@@ -7,15 +7,6 @@ spring:
   threads:
     virtual:
       enabled: true
-  # Sentinel and Resilience4j both ship a ReactiveCircuitBreakerFactory. Sentinel's registers
-  # first, Resilience4j's backs off on @ConditionalOnMissingBean, and the gateway's
-  # .circuitBreaker() filter — which asks for ReactiveResilience4JCircuitBreakerFactory
-  # specifically — is then never registered, so the RouteLocator bean fails.
-  # Sentinel stays on for flow control and the dashboard; only its circuit breaker steps aside.
-  autoconfigure:
-    exclude:
-      - com.alibaba.cloud.circuitbreaker.sentinel.ReactiveSentinelCircuitBreakerAutoConfiguration
-      - com.alibaba.cloud.circuitbreaker.sentinel.SentinelCircuitBreakerAutoConfiguration
   config:
     import:
       - optional:nacos:bootcamp-framework-gateway.yml?group=BOOTCAMP&refreshEnabled=true
@@ -36,9 +27,6 @@ spring:
         locator:
           enabled: true
           lower-case-service-id: true
-    sentinel:
-      transport:
-        dashboard: 127.0.0.1:8858
   security:
     oauth2:
       resourceserver:
