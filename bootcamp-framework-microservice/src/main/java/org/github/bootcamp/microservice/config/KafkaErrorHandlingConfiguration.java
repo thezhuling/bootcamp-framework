@@ -6,6 +6,7 @@ import org.github.bootcamp.microservice.consumer.MessageParseException;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -71,7 +72,7 @@ public class KafkaErrorHandlingConfiguration {
         KafkaProperties properties,
         @Value("${bootcamp.kafka.retry.interval:5s}") java.time.Duration interval,
         @Value("${bootcamp.kafka.retry.attempts:3}") long attempts) {
-      var producerConfig = new HashMap<>(properties.buildProducerProperties());
+      var producerConfig = new HashMap<>(KafkaConfigBuilder.of(properties).producer().build());
       producerConfig.put(ProducerConfig.LINGER_MS_CONFIG, 5);
       deadLetterProducerFactory = new DefaultKafkaProducerFactory<>(producerConfig);
       var recoverer = new DeadLetterPublishingRecoverer(new KafkaTemplate<>(deadLetterProducerFactory));
