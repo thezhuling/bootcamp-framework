@@ -13,8 +13,8 @@ Both files publish the same host ports, so run one at a time.
 
 No service uses Kafka yet. `bootcamp-framework-kafka` is reserved for the Spring Kafka path,
 the Kafka counterpart of `bootcamp-framework-topic` on RocketMQ. The services' client comes from
-Spring Boot's dependency management: spring-kafka 4.1.1, kafka-clients 4.2.1. A 4.2 client talks
-to a 4.3 broker with no extra setting.
+Spring Boot's dependency management: spring-kafka 4.2.0, kafka-clients 4.4.0. A 4.4 client talks to an older
+4.3 broker with no extra setting (it negotiates API versions down).
 
 ## First start
 
