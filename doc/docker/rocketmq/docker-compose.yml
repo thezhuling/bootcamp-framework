@@ -3,13 +3,13 @@
 #   docker compose up -d          # nameserver + broker + dashboard
 #   ./init-rocketmq.sh            # create the topics the services use (idempotent)
 #
-# Server version is pinned to the rocketmq-client that rocketmq-spring-boot-starter resolves
-# (5.3.1). Same minor, newer patch (5.3.4) is a drop-in tag. The services use the classic
+# Server version tracks the minor of the services' rocketmq-client (5.5.1, pinned in the root pom);
+# 5.5.0 is the newest image on Docker Hub, a 5.5.1 tag is a drop-in swap. The services use the classic
 # remoting protocol, so no proxy is run — and none of the 5.x proxy ports (8080/8081) clash
 # with the gateway/producer.
 name: bootcamp-rocketmq
 
-x-image: &rocketmq-image apache/rocketmq:5.3.1
+x-image: &rocketmq-image apache/rocketmq:5.5.0
 
 services:
   namesrv:
@@ -41,7 +41,7 @@ services:
   broker:
     image: *rocketmq-image
     container_name: bootcamp-rocketmq-broker
-    command: ["sh", "mqbroker", "-c", "/home/rocketmq/rocketmq-5.3.1/conf/broker.conf"]
+    command: ["sh", "mqbroker", "-c", "/home/rocketmq/rocketmq-5.5.0/conf/broker.conf"]
     depends_on:
       namesrv:
         condition: service_healthy
@@ -53,7 +53,7 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - broker-store:/home/rocketmq/store
-      - ./broker.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
+      - ./broker.conf:/home/rocketmq/rocketmq-5.5.0/conf/broker.conf:ro
     ports:
       - "10909:10909"   # VIP channel (off by default in 5.x clients, mapped for completeness)
       - "10911:10911"   # what the broker advertises: brokerIP1=127.0.0.1 in broker.conf
