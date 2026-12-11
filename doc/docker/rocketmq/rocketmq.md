@@ -1,7 +1,7 @@
 # Local RocketMQ for bootcamp-framework
 
 RocketMQ **5.3.1** (single master, no proxy) plus the dashboard, in Docker Compose. The server
-version is pinned to the `rocketmq-client` that `rocketmq-spring-boot-starter 2.3.5` resolves —
+version is pinned to the `rocketmq-client` that `rocketmq-spring-boot-starter 2.3.6` resolves —
 check with `mvn dependency:tree -pl bootcamp-framework-producer | grep rocketmq-client`. Same
 minor, newer patch (5.3.4) is a drop-in tag.
 
@@ -60,7 +60,7 @@ from — or run `docker compose up -d` again from the new location to re-point t
 | Service | Uses | Topic |
 |---|---|---|
 | microservice | `MessageApi` (`POST /send?message=…`) → `RocketMQTemplate.send` | `bootcamp-framework-topic`, as a JSON `MessageEvent` |
-| producer | `MessageQueueProducer` → `RocketMQTemplate.send` | `bootcamp-producer` (the value of `rocketmq.producer.customized-trace-topic`, reused as a plain topic; message tracing itself is off — `enableMsgTrace` defaults to false in rocketmq-spring 2.3.5) |
+| producer | `MessageQueueProducer` → `RocketMQTemplate.send` | `bootcamp-producer` (the value of `rocketmq.producer.customized-trace-topic`, reused as a plain topic; message tracing itself is off — `enableMsgTrace` defaults to false in rocketmq-spring 2.3.6) |
 | microservice | `BootcampFrameworkConsumer` (`bootcamp-framework-consumer`) | `bootcamp-framework-topic` — expects a JSON `MessageEvent` (`topic`, `body`, ISO-8601 `timestamp`); anything else is logged as a parse warning and still acknowledged |
 
 `autoCreateTopicEnable=true`, so a send to an unknown topic also works; `init-rocketmq.sh` just
