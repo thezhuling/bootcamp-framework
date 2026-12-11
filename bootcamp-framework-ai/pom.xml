@@ -43,10 +43,11 @@
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
 
-        <!-- Sentinel (rate-limit AI endpoints) -->
+        <!-- AiConfig declares a Micrometer ObservedAspect, which needs AspectJ on the classpath
+             (it used to arrive transitively with the Sentinel starter). -->
         <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
 
         <!-- OAuth2 Resource Server -->
