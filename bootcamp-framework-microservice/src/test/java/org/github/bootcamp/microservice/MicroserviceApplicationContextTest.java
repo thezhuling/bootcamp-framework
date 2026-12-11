@@ -2,6 +2,7 @@ package org.github.bootcamp.microservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,6 +19,7 @@ import org.springframework.boot.actuate.context.ShutdownEndpoint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
@@ -54,6 +56,8 @@ class MicroserviceApplicationContextTest {
 
   @Autowired ProducerCaller producerCaller;
 
+  @Autowired CircuitBreakerFactory<?, ?> circuitBreakerFactory;
+
   @Value("${local.server.port}")
   int port;
 
@@ -83,10 +87,32 @@ class MicroserviceApplicationContextTest {
   @Test
   void producerCallerFallsBackWhenProducerIsUnavailable() {
     // ProducerCallerFallback is itself a ProducerCaller bean; make sure we hold the Feign proxy.
-    assertThat(java.lang.reflect.Proxy.isProxyClass(producerCaller.getClass())).isTrue();
+    assertThat(Proxy.isProxyClass(producerCaller.getClass())).isTrue();
     var response = producerCaller.list(new UserListRequestDto("trace", "token", List.of("u1")));
     assertThat(response.getStatusCode().value()).isEqualTo(200);
     assertThat(response.getBody()).isEmpty();
+  }
+
+  /**
+   * Resilience4j's default TimeLimiter would send any call slower than 1s to the fallback; it is
+   * disabled so Feign's own timeouts govern.
+   */
+  @Test
+  void circuitBreakerDoesNotCutSlowCallsAtOneSecond() {
+    String result =
+        circuitBreakerFactory
+            .create("slow-call")
+            .run(
+                () -> {
+                  try {
+                    Thread.sleep(1_500);
+                  } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                  }
+                  return "completed";
+                },
+                failure -> "fallback");
+    assertThat(result).isEqualTo("completed");
   }
 
   private int send(String method, String path) throws Exception {

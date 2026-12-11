@@ -47,7 +47,6 @@
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
 
-
         <!-- LoadBalancer (required for lb:// URIs) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
