@@ -78,6 +78,14 @@
                 <groupId>org.apache.rocketmq</groupId>
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
                 <version>${rocketmq-spring-boot.version}</version>
+                <!-- rocketmq-common pulls org.lz4:lz4-java 1.8.0; kafka-clients 4.4 pulls the maintained
+                     fork at.yawk.lz4:lz4-java (same net.jpountz classes, CVE fixes). Keep only the fork. -->
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.lz4</groupId>
+                        <artifactId>lz4-java</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <!-- Spring AI BOM -->
