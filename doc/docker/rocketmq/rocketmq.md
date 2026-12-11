@@ -1,9 +1,10 @@
 # Local RocketMQ for bootcamp-framework
 
-RocketMQ **5.3.1** (single master, no proxy) plus the dashboard, in Docker Compose. The server
-version is pinned to the `rocketmq-client` that `rocketmq-spring-boot-starter 2.3.6` resolves —
-check with `mvn dependency:tree -pl bootcamp-framework-producer | grep rocketmq-client`. Same
-minor, newer patch (5.3.4) is a drop-in tag.
+RocketMQ **5.5.0** (single master, no proxy) plus the dashboard, in Docker Compose. The server
+tracks the minor of the `rocketmq-client` the services use — 5.5.1, pinned in the root pom over
+Spring Cloud Alibaba's 5.3.1 (check with `mvn dependency:tree -pl bootcamp-framework-producer |
+grep rocketmq-client`). 5.5.0 is the newest `apache/rocketmq` image on Docker Hub; a 5.5.1 tag,
+when published, is a drop-in swap. A 5.5 client also works against a 5.3 broker (tested).
 
 ## Files
 
@@ -38,15 +39,15 @@ docker compose logs -f broker
 Send / inspect from the broker container (`mqadmin` is a JVM, ~2 s per call):
 
 ```shell
-docker compose exec -T broker /home/rocketmq/rocketmq-5.3.1/bin/mqadmin sendMessage -n namesrv:9876 -t bootcamp-framework-topic -p 'hello'
-docker compose exec -T broker /home/rocketmq/rocketmq-5.3.1/bin/mqadmin topicStatus -n namesrv:9876 -t bootcamp-framework-topic
-docker compose exec -T broker /home/rocketmq/rocketmq-5.3.1/bin/mqadmin consumerProgress -n namesrv:9876 -g bootcamp-framework-consumer   # group exists once the microservice has run
+docker compose exec -T broker /home/rocketmq/rocketmq-5.5.0/bin/mqadmin sendMessage -n namesrv:9876 -t bootcamp-framework-topic -p 'hello'
+docker compose exec -T broker /home/rocketmq/rocketmq-5.5.0/bin/mqadmin topicStatus -n namesrv:9876 -t bootcamp-framework-topic
+docker compose exec -T broker /home/rocketmq/rocketmq-5.5.0/bin/mqadmin consumerProgress -n namesrv:9876 -g bootcamp-framework-consumer   # group exists once the microservice has run
 ```
 
 End-to-end consume check while the microservice is running:
 
 ```shell
-docker compose exec -T broker /home/rocketmq/rocketmq-5.3.1/bin/mqadmin sendMessage -n namesrv:9876 -t bootcamp-framework-topic \
+docker compose exec -T broker /home/rocketmq/rocketmq-5.5.0/bin/mqadmin sendMessage -n namesrv:9876 -t bootcamp-framework-topic \
   -p '{"topic":"bootcamp-framework-topic","body":"hello","timestamp":"2026-01-01T00:00:00Z"}'
 # microservice log: Received [bootcamp-framework-topic] at 2026-01-01T00:00:00Z: hello
 ```

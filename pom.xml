@@ -22,6 +22,7 @@
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
         <bootcamp-framework.version>0.0.1</bootcamp-framework.version>
         <rocketmq-spring-boot.version>2.3.6</rocketmq-spring-boot.version>
+        <rocketmq-client.version>5.5.1</rocketmq-client.version>
         <lombok.version>1.18.48</lombok.version>
         <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
@@ -78,14 +79,49 @@
                 <groupId>org.apache.rocketmq</groupId>
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
                 <version>${rocketmq-spring-boot.version}</version>
-                <!-- rocketmq-common pulls org.lz4:lz4-java 1.8.0; kafka-clients 4.4 pulls the maintained
-                     fork at.yawk.lz4:lz4-java (same net.jpountz classes, CVE fixes). Keep only the fork. -->
+                <!-- rocketmq-acl: last released at 5.3.2; client 5.4+ ships its classes
+                         (org.apache.rocketmq.acl.common.*, incl. AclClientRPCHook) itself.
+                     rocksdbjni, awaitility: rocketmq-common 5.5 compile deps used only by
+                         broker-side config storage (common.config.*RocksDBStorage); no client
+                         or remoting class references them, and rocksdbjni alone is ~50 MB.
+                     org.lz4: older rocketmq-common pulled org.lz4:lz4-java; the same net.jpountz
+                         classes now come only from the maintained at.yawk.lz4 fork (below). -->
                 <exclusions>
+                    <exclusion>
+                        <groupId>org.apache.rocketmq</groupId>
+                        <artifactId>rocketmq-acl</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.rocksdb</groupId>
+                        <artifactId>rocksdbjni</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.awaitility</groupId>
+                        <artifactId>awaitility</artifactId>
+                    </exclusion>
                     <exclusion>
                         <groupId>org.lz4</groupId>
                         <artifactId>lz4-java</artifactId>
                     </exclusion>
                 </exclusions>
+            </dependency>
+
+            <!-- Spring Cloud Alibaba's BOM pins rocketmq-client to 5.3.1 (its 2026.0.x line too).
+                 An explicit entry here wins over the imported BOM. 5.5.1 brings
+                 commons-validator 1.10 / commons-beanutils 1.11 (CVE fix) and at.yawk.lz4, and
+                 works against both the 5.3 and 5.5 brokers. Revisit when SCA moves its pin. -->
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-client</artifactId>
+                <version>${rocketmq-client.version}</version>
+            </dependency>
+
+            <!-- RocketMQ 5.5 wants at.yawk.lz4 1.10.3 and kafka-clients 4.4 wants 1.11.2; Maven's
+                 nearest-wins would pick RocketMQ's. Keep the newer one for both. -->
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>1.11.2</version>
             </dependency>
 
             <!-- Spring AI BOM -->

@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-MQADMIN=/home/rocketmq/rocketmq-5.3.1/bin/mqadmin
+MQADMIN=/home/rocketmq/rocketmq-5.5.0/bin/mqadmin
 NAMESRV=namesrv:9876
 CLUSTER=DefaultCluster
 # bootcamp-framework-topic: microservice MessageApi -> (consumer bootcamp-framework-consumer)
