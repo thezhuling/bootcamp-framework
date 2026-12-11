@@ -6,7 +6,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.github.bootcamp.dto.UserListRequestDto;
+import org.github.bootcamp.microservice.feign.ProducerCaller;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +52,8 @@ class MicroserviceApplicationContextTest {
 
   @Autowired ApplicationContext context;
 
+  @Autowired ProducerCaller producerCaller;
+
   @Value("${local.server.port}")
   int port;
 
@@ -68,6 +73,20 @@ class MicroserviceApplicationContextTest {
   void onlyProbeAndScrapeActuatorEndpointsAreAnonymous() throws Exception {
     assertThat(send("GET", "/actuator/health")).isIn(200, 503);
     assertThat(send("GET", "/actuator/metrics")).isEqualTo(401);
+  }
+
+  /**
+   * The Feign client's fallbackFactory is wired through Spring Cloud CircuitBreaker (Resilience4j).
+   * Discovery is off here, so the producer has no instances and the call must land in the
+   * fallback rather than throw.
+   */
+  @Test
+  void producerCallerFallsBackWhenProducerIsUnavailable() {
+    // ProducerCallerFallback is itself a ProducerCaller bean; make sure we hold the Feign proxy.
+    assertThat(java.lang.reflect.Proxy.isProxyClass(producerCaller.getClass())).isTrue();
+    var response = producerCaller.list(new UserListRequestDto("trace", "token", List.of("u1")));
+    assertThat(response.getStatusCode().value()).isEqualTo(200);
+    assertThat(response.getBody()).isEmpty();
   }
 
   private int send(String method, String path) throws Exception {

@@ -22,9 +22,6 @@ spring:
         namespace: bootcamp-dev
         group: BOOTCAMP
         file-extension: yml
-    sentinel:
-      transport:
-        dashboard: 127.0.0.1:8858
   security:
     oauth2:
       resourceserver:
